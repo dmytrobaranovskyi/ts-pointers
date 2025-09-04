@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pointer/Touch Pressure & Angles</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; }
+    body { margin: 0; display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
+    header { padding: .75rem 1rem; background: #f6f6f6; border-bottom: 1px solid #e5e5e5; }
+    .grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    label { display: grid; gap: .25rem; font-size: .9rem; }
+    input[readonly] {
+      padding: .5rem .6rem; border: 1px solid #ddd; border-radius: .5rem; background: #fff;
+      font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #pad {
+      touch-action: none; /* critical: receive raw pointer/touch without browser gestures */
+      user-select: none;
+      display: grid; place-items: center; 
+      background: repeating-conic-gradient(from 0deg, #fafafa 0 15deg, #fff 15deg 30deg);
+      border: 2px dashed #bbb; margin: 1rem; border-radius: 1rem;
+      min-height: 320px;
+    }
+    #log {
+      margin: 0 1rem 1rem; padding: .75rem; border: 1px solid #eee; border-radius: .5rem; background: #fcfcfc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; white-space: pre-wrap; max-height: 30vh; overflow: auto;
+    }
+    .row { display: flex; gap: .75rem; align-items: center; margin-top: .5rem; }
+    .pill { font-size: .75rem; background: #eef; border: 1px solid #dde; padding: .15rem .5rem; border-radius: 999px; }
+  </style>
+  <header>
+    <div class="grid">
+      <label>Pressure (0..1) <input id="pressure" readonly></label>
+      <label>Azimuth ° <input id="azimuth" readonly></label>
+      <label>Altitude ° <input id="altitude" readonly></label>
+      <label>TiltX ° <input id="tiltX" readonly></label>
+      <label>TiltY ° <input id="tiltY" readonly></label>
+      <label>Twist ° <input id="twist" readonly></label>
+      <label>Tangential Pressure <input id="tangential" readonly></label>
+      <label>Rotation ° (Touch) <input id="rotation" readonly></label>
+      <label>RadiusX / RadiusY (Touch) <input id="radius" readonly></label>
+    </div>
+    <div class="row">
+      <span>Last event:</span>
+      <span class="pill" id="etype">—</span>
+      <span class="pill" id="ptype">—</span>
+      <span class="pill" id="pid">—</span>
+    </div>
+  </header>
+  <div id="pad"><canvas id="renderCanvas"></canvas></div>
+  <pre id="log"></pre>
+  <script type="module" src="/main.js"></script>
+</html>
