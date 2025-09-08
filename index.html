@@ -21,6 +21,11 @@
       border: 2px dashed #bbb; margin: 1rem; border-radius: 1rem;
       min-height: 320px;
     }
+
+    #renderCanvas {
+      height: 100%;
+      width: 100%;
+    }
     #log {
       margin: 0 1rem 1rem; padding: .75rem; border: 1px solid #eee; border-radius: .5rem; background: #fcfcfc;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; white-space: pre-wrap; max-height: 30vh; overflow: auto;
@@ -49,5 +54,5 @@
   </header>
   <div id="pad"><canvas id="renderCanvas"></canvas></div>
   <pre id="log"></pre>
-  <script type="module" src="/main.js"></script>
+  <script type="module" src="src/main.ts"></script>
 </html>

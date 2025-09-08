@@ -1,21 +1,16 @@
 {
-  "name": "ts-pointers",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "babylon-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
   "scripts": {
-    "build": "tsc && cp public/index.html dist/index.html",
-    "watch": "tsc -w",
-    "serve": "npx http-server dist -c-1 --host 0.0.0.0 --port 5173"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
-    "@babylonjs/core": "^8.26.0",
-    "@babylonjs/inspector": "^8.26.0",
-    "typescript": "^5.9.2",
+    "@babylonjs/core": "^7.20.1",
+    "typescript": "^5.5.4",
     "vite": "^5.4.0"
-
   }
 }
