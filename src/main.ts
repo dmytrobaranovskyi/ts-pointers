@@ -3,24 +3,28 @@
 
 
 import {
-    Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight,
+    Engine, Scene, ArcRotateCamera, HemisphericLight,
     VertexData, Mesh, ShaderMaterial, Color3, VertexBuffer,
     PointerEventTypes,
-    MeshBuilder
+    MeshBuilder,
+    Vector3,
+    StandardMaterial,
+    Material
 } from "@babylonjs/core";
 import "@babylonjs/core/Helpers/sceneHelpers"; // (for createOrUpdateSelectionOctree typings)
 
 import {
     createSphereIndices,
-    createSpherePositions
+    createSpherePositions,
+    createPlane
 } from './geometry-utils.ts'
 
 const V_CAP = 200_000;          // vertices capacity
 const I_CAP = 400_000;          // indices capacity (≈ 2× tris)
-const RADIUS = 1;
-const W = 128, H = 128;
+const RADIUS = 5;
+const W = 256, H = 256;
 
-import { WasmModule } from "./types.ts";
+import { MeshView, WasmModule } from "./types.ts";
 import Scultor from "./Scultor.js"; /* @vite-ignore */
 
 // Helper: safe text setter
@@ -89,49 +93,49 @@ const fromTouch = (t: Touch) => {
     set("tangential", undefined);
 };
 
-const pad = document.getElementById("pad")!;
-pad.addEventListener("pointerdown", (e) => {
-    pad.setPointerCapture(e.pointerId);
-    setBadge("etype", e.type);
-    setBadge("ptype", e.pointerType);
-    setBadge("pid", String(e.pointerId));
-    fromPointer(e);
-    logLine(`down @(${e.clientX},${e.clientY}) p=${e.pressure.toFixed(3)} type=${e.pointerType}`);
-});
+//const pad = document.getElementById("pad")!;
+// pad.addEventListener("pointerdown", (e) => {
+//     // pad.setPointerCapture(e.pointerId);
+//     // setBadge("etype", e.type);
+//     // setBadge("ptype", e.pointerType);
+//     // setBadge("pid", String(e.pointerId));
+//     // fromPointer(e);
+//     // logLine(`down @(${e.clientX},${e.clientY}) p=${e.pressure.toFixed(3)} type=${e.pointerType}`);
+// });
 
-pad.addEventListener("pointermove", (e) => {
-    if (e.pressure === 0 && e.buttons === 0) return; // reduce noise when not active
-    setBadge("etype", e.type);
-    setBadge("ptype", e.pointerType);
-    setBadge("pid", String(e.pointerId));
-    fromPointer(e);
-    logLine(`move @(${e.clientX},${e.clientY}) p=${e.pressure.toFixed(3)} tilt=(${e.tiltX},${e.tiltY})`);
-}, { passive: true });
+// pad.addEventListener("pointermove", (e) => {
+//     if (e.pressure === 0 && e.buttons === 0) return; // reduce noise when not active
+//     setBadge("etype", e.type);
+//     setBadge("ptype", e.pointerType);
+//     setBadge("pid", String(e.pointerId));
+//     fromPointer(e);
+//     logLine(`move @(${e.clientX},${e.clientY}) p=${e.pressure.toFixed(3)} tilt=(${e.tiltX},${e.tiltY})`);
+// }, { passive: true });
 
-pad.addEventListener("pointerup", (e) => {
-    setBadge("etype", e.type);
-    setBadge("ptype", e.pointerType);
-    setBadge("pid", String(e.pointerId));
-    fromPointer(e);
-    logLine(`up   @(${e.clientX},${e.clientY})`);
-    try { pad.releasePointerCapture(e.pointerId); } catch { }
-});
+// pad.addEventListener("pointerup", (e) => {
+//     setBadge("etype", e.type);
+//     setBadge("ptype", e.pointerType);
+//     setBadge("pid", String(e.pointerId));
+//     fromPointer(e);
+//     logLine(`up   @(${e.clientX},${e.clientY})`);
+//     try { pad.releasePointerCapture(e.pointerId); } catch { }
+// });
 
-// Optional: prevent browser gestures to improve data capture on touch
-["touchstart", "touchmove", "touchend", "touchcancel"].forEach(type => {
-    pad.addEventListener(type, (ev) => {
-        // For iOS we also read Touch-only fields for angles/force
-        const te = ev as TouchEvent;
-        const t = te.touches[0] ?? te.changedTouches[0];
-        if (t) {
-            setBadge("etype", type);
-            setBadge("ptype", "touch");
-            setBadge("pid", String(t.identifier));
-            fromTouch(t);
-        }
-        ev.preventDefault(); // keep all movement/pressure coming to us
-    }, { passive: false });
-});
+// // Optional: prevent browser gestures to improve data capture on touch
+// ["touchstart", "touchmove", "touchend", "touchcancel"].forEach(type => {
+//     pad.addEventListener(type, (ev) => {
+//         // For iOS we also read Touch-only fields for angles/force
+//         const te = ev as TouchEvent;
+//         const t = te.touches[0] ?? te.changedTouches[0];
+//         if (t) {
+//             setBadge("etype", type);
+//             setBadge("ptype", "touch");
+//             setBadge("pid", String(t.identifier));
+//             fromTouch(t);
+//         }
+//         ev.preventDefault(); // keep all movement/pressure coming to us
+//     }, { passive: false });
+// });
 
 const main = () => {
 
@@ -153,7 +157,7 @@ const main = () => {
         const camera = new ArcRotateCamera("cam", Math.PI * 0.25, Math.PI * 0.33, 15, Vector3.Zero(), scene);
         camera.attachControl(renderCanvas, true);
         // new HemisphericLight("hemi", new Vector3(0, 1, 0), scene);
-       
+
 
         const Module = (await (Scultor as any)({})) as WasmModule;
 
@@ -167,8 +171,38 @@ const main = () => {
         const normF32 = new Float32Array(Module.HEAPF32.buffer, normPtr, V_CAP * 3);
         const idxU32 = new Uint32Array(Module.HEAPU32.buffer, idxPtr, I_CAP);
 
-        const positions = createSpherePositions(RADIUS, W, H);
-        const indices = createSphereIndices(W, H);
+        const mesh = Module.makeMeshView(
+            posPtr,
+            normPtr || 0,
+            idxPtr,
+            V_CAP,
+            I_CAP,
+            0, // position stride (0 => tightly packed 3*floats)
+            0  // normal stride   (0 => tightly packed 3*floats)
+        );
+
+
+        // const positions = createSpherePositions(RADIUS, W, H);
+        // const indices = createSphereIndices(mesh, W, H);
+
+        let result =  createPlane(1,1,2) as {vbuf: Float32Array, vi : Uint32Array};
+
+
+
+
+
+
+
+
+
+
+
+
+
+        const positions = result.vbuf;
+        const indices = result.vi;
+
+        mesh.setCounts(positions.length, indices.length);
 
         const vertCount = positions.length / 3;
         const indexCount = indices.length;
@@ -178,16 +212,49 @@ const main = () => {
 
         const vdat = new VertexData();
         vdat.positions = posF32.subarray(0, vertCount * 3); // clip to used region
-        //vdat.normals = normF32.subarray(0, vertCount * 3);
+        // vdat.normals = normF32.subarray(0, vertCount * 3);
         vdat.indices = idxU32.subarray(0, indexCount);
 
-        //const sphere = MeshBuilder.CreateSphere("First sphere", { diameter: 1.0, segments: 16 });
+        // //const sphere = MeshBuilder.CreateSphere("First sphere", { diameter: 1.0, segments: 16 });
         const sphere = new Mesh("sh");
-        vdat.applyToMesh(sphere)
-        
-        scene.addMesh(sphere);
+        // const buf = sphere.getVerticesData(VertexBuffer.PositionKind);
+        // buf?.values
 
-         window.addEventListener("resize", function () {
+        vdat.applyToMesh(sphere);
+        sphere.material = new StandardMaterial("Standarad");;
+        sphere.material!.wireframe = true;
+
+        //scene.addMesh(sphere);
+
+        const pad = document.getElementById("pad")!;
+        pad.addEventListener("pointerdown", (e) => {
+            let info = scene.pick(e.x, e.y);
+            if (info.hit) {
+                const id = info.faceId;
+                mesh.subdivFacet(id);
+
+                const tId = mesh.triangleView(id) as Uint32Array;
+                const vcount = mesh.vertexCount();
+                const icount = mesh.indexCount();
+
+                vdat.positions = posF32.subarray(0, vcount * 3); // clip to used region
+                vdat.indices = idxU32.subarray(0, icount);
+
+             
+
+                //mesh.push_vertices(id, 1);
+
+                // for (let i = 0.0; i < 10.0; i+=1) {
+                //      let result = Module.map_radius(10.0, i);
+                //      console.log(result);
+                // }
+                // console.log(`vertex n ${vcount} indecies n ${icount}`)
+                
+                vdat.applyToMesh(sphere);
+            }
+        });
+
+        window.addEventListener("resize", function () {
             engine.resize();
         });
 
